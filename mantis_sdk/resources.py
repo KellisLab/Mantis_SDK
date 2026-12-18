@@ -210,8 +210,12 @@ class SpacesResource(_BaseResource):
             "model": "auto",
             "batch_size": 100,
         }
+        # both request fields that name the reducer must carry the same string: .upper() used
+        # to be applied here and not to red_model, which agreed for UMAP and PCA+UMAP but sent
+        # "T-SNE" alongside red_model="t-SNE".
+        reducer_value = ReducerModels.coerce(reducer)
         reduction_config = reduction_config or {
-            "reduction_method": str(reducer).upper(),
+            "reduction_method": reducer_value,
             "start_dimension": None,
             "end_dimension": 2,
         }
@@ -227,7 +231,7 @@ class SpacesResource(_BaseResource):
             "space_name": space_name,
             "map_name": map_name or space_name,  # backend defaults to "Untitled Map" if omitted
             "visibility": _visibility_from_privacy_level(privacy_level, visibility),
-            "red_model": str(reducer),
+            "red_model": reducer_value,
             "custom_models": json.dumps(custom_models),
             "data_types": json.dumps(data_types_sanitized),
             "ai_provider": str(ai_provider),
