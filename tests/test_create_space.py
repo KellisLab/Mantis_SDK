@@ -1,8 +1,10 @@
 """create_space: data_types sanitization, the progress poll loop, and error handling."""
+import json
+
 import pandas as pd
 import pytest
 
-from mantis_sdk import DataType, SpaceCreationError
+from mantis_sdk import DataType, ReducerModels, SpaceCreationError
 from mantis_sdk.resources import SpacesResource
 
 
@@ -163,3 +165,28 @@ def test_create_space_config_overrides_accepted(client, transport):
     )
     form = _posted_form(transport)
     assert _json.loads(form["reduction_config"])["start_dimension"] == 128
+
+
+@pytest.mark.parametrize("reducer", list(ReducerModels))
+def test_create_space_sends_one_reducer_value_in_both_fields(client, transport, reducer):
+    # red_model and reduction_config["reduction_method"] both name the reducer, and the
+    # backend reads them separately, so they have to be the same string.
+    transport.queue = [{"map_id": "m1", "space_id": "s1"}]
+    client.spaces.create(
+        "t", _df(), {"A": DataType.Title, "B": DataType.Semantic},
+        reducer=reducer, wait=False,
+    )
+    form = _posted_form(transport)
+    assert form["red_model"] == reducer.value
+    assert json.loads(form["reduction_config"])["reduction_method"] == reducer.value
+
+
+def test_create_space_accepts_a_loose_reducer_string(client, transport):
+    transport.queue = [{"map_id": "m1", "space_id": "s1"}]
+    client.spaces.create(
+        "t", _df(), {"A": DataType.Title, "B": DataType.Semantic},
+        reducer="tsne", wait=False,
+    )
+    form = _posted_form(transport)
+    assert form["red_model"] == "t-SNE"
+    assert json.loads(form["reduction_config"])["reduction_method"] == "t-SNE"
